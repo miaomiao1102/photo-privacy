@@ -185,6 +185,28 @@
     .finding.ok { background: var(--mint-soft); color: var(--mint-text); }
     .finding .f-detail { word-break: break-all; }
 
+    .details-box {
+      background: var(--surface-soft); border: 1px solid var(--pink-mist);
+      border-radius: var(--radius-md); padding: 11px 12px; margin-bottom: 8px;
+    }
+    .details-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+    .details-note { font-size: 11.5px; color: var(--rose-err-text); margin-bottom: 8px; line-height: 1.45; }
+    .coord-box {
+      background: var(--rose-err-bg); color: var(--rose-err-text);
+      border-radius: var(--radius-sm); padding: 9px 11px; margin-bottom: 8px;
+    }
+    .coord-line { font-size: 14px; font-weight: 700; word-break: break-all; line-height: 1.5; }
+    .coord-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .coord-actions .btn { font-size: 12.5px; padding: 8px 14px; min-height: 36px; text-decoration: none; }
+    .coord-note { font-size: 11.5px; margin-top: 7px; line-height: 1.45; }
+    .detail-row {
+      display: flex; gap: 10px; font-size: 12.5px; line-height: 1.5;
+      padding: 4px 0; border-top: 1px dashed var(--pink-mist);
+    }
+    .detail-row:first-of-type { border-top: none; }
+    .detail-label { flex: 0 0 108px; color: var(--text-sub); font-weight: 600; }
+    .detail-value { flex: 1; min-width: 0; word-break: break-all; }
+
     .verify-box {
       background: var(--mint-soft); color: var(--mint-text);
       border-radius: var(--radius-sm); padding: 9px 11px;
@@ -227,7 +249,7 @@
     <section class="card">
       <div class="privacy-badge">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/><path d="m9 11.5 2 2 4-4.5"/></svg>
-        <span>照片不上传服务器：检查和清理全程在你的手机浏览器本地完成，关掉网络也能用。清理不重新压缩，画质和尺寸不变。</span>
+        <span>照片不上传服务器：检查和清理全程在你的手机浏览器本地完成，关掉网络也能用。选照片后会把解析到的地点、时间等具体值写出来给你看，只显示在你的手机上。清理不重新压缩，画质和尺寸不变。</span>
       </div>
 
       <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="选择照片">
@@ -283,7 +305,7 @@
         照片里除了地址，还藏着什么
       </h2>
       <ul class="checklist">
-        <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec749f" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h16"/></svg><span><strong>GPS 定位</strong>：精确到可以反查拍摄地址</span></li>
+        <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec749f" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h16"/></svg><span><strong>GPS 定位</strong>：精确到可以反查拍摄地址。选图后工具会把坐标、时间、型号、序列号等解析到的具体值都写出来给你看（只在本机显示）</span></li>
         <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec749f" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h16"/></svg><span><strong>拍摄时间</strong>：精确到秒，能看出你的作息和行程</span></li>
         <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec749f" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h16"/></svg><span><strong>手机/相机品牌型号、镜头</strong>，有的还有<strong>机身序列号</strong></span></li>
         <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec749f" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h16"/></svg><span><strong>修图软件痕迹</strong>、作者/备注等标识</span></li>
@@ -446,6 +468,74 @@
         });
       }
 
+      function copyText(text, btn) {
+        function done() {
+          var old = btn.textContent;
+          btn.textContent = '已复制';
+          setTimeout(function () { btn.textContent = old; }, 1600);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(function () { fallback(); });
+        } else {
+          fallback();
+        }
+        function fallback() {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); done(); } catch (e) { /* 复制失败就保持原样 */ }
+          ta.remove();
+        }
+      }
+
+      /* 解析到的具体值：地点坐标、时间、型号、序列号等，直接展开显示 */
+      function renderDetails(report) {
+        var details = report.details || [];
+        var gps = report.gps;
+        var hasCoord = gps && gps.lat != null && gps.lon != null;
+        if (!details.length && !hasCoord) return null;
+
+        var box = el('div', 'details-box');
+        box.appendChild(el('div', 'details-title', '解析到的全部信息'));
+        box.appendChild(el('div', 'details-note',
+          '这些信息只显示在你手机上，别截图发给别人。清理后这些都会被去掉。'));
+
+        if (hasCoord) {
+          var lat = Number(gps.lat).toFixed(6);
+          var lon = Number(gps.lon).toFixed(6);
+          var coordBox = el('div', 'coord-box');
+          coordBox.appendChild(el('div', 'coord-line',
+            '拍摄坐标：纬度 ' + lat + '，经度 ' + lon));
+          var actions = el('div', 'coord-actions');
+          var copyBtn = el('button', 'btn btn-soft', '复制坐标');
+          copyBtn.addEventListener('click', function () {
+            copyText(lat + ', ' + lon, copyBtn);
+          });
+          actions.appendChild(copyBtn);
+          var mapLink = el('a', 'btn btn-soft', '在高德地图打开');
+          mapLink.href = 'https://uri.amap.com/marker?position=' + lon + ',' + lat +
+            '&coordinate=wgs84&name=' + encodeURIComponent('照片拍摄地点');
+          mapLink.target = '_blank';
+          mapLink.rel = 'noopener noreferrer';
+          actions.appendChild(mapLink);
+          coordBox.appendChild(actions);
+          coordBox.appendChild(el('div', 'coord-note',
+            '提醒：点「在高德地图打开」会把这个坐标发送给高德地图；不点就不会发送，工具本身不会把坐标传到任何地方。'));
+          box.appendChild(coordBox);
+        }
+
+        details.forEach(function (d) {
+          var row = el('div', 'detail-row');
+          row.appendChild(el('span', 'detail-label', d.label));
+          row.appendChild(el('span', 'detail-value', d.value));
+          box.appendChild(row);
+        });
+        return box;
+      }
+
       function renderItem(item, index) {
         var wrap = el('div', 'photo-item');
 
@@ -480,6 +570,10 @@
             if (f.detail) row.appendChild(el('span', 'f-detail', f.detail));
             main.appendChild(row);
           });
+          if (item.report.format !== 'unsupported') {
+            var detailsBox = renderDetails(item.report);
+            if (detailsBox) main.appendChild(detailsBox);
+          }
         }
 
         if (item.cleaned) {
