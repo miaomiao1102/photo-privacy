@@ -1,5 +1,5 @@
 /* 照片隐私清理 — 离线缓存（只缓存工具自身的静态文件，绝不缓存用户照片） */
-var CACHE_NAME = 'photo-privacy-v6';
+var CACHE_NAME = 'photo-privacy-v7';
 var ASSETS = [
   './',
   'index.html',

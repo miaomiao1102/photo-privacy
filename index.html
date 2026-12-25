@@ -495,7 +495,8 @@
       function renderDetails(report) {
         var details = report.details || [];
         var gps = report.gps;
-        var hasCoord = gps && gps.lat != null && gps.lon != null;
+        var hasCoord = gps && gps.lat != null && gps.lon != null &&
+          !(gps.lat === 0 && gps.lon === 0);
         if (!details.length && !hasCoord) return null;
 
         var box = el('div', 'details-box');

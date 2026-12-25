@@ -522,21 +522,27 @@
       if (lat != null && Math.abs(lat) <= 90) g.lat = lat;
       if (lon != null && Math.abs(lon) <= 180) g.lon = lon;
       var gpsDetails = [];
-      if (g.lat != null) {
+      if (g.lat === 0 && g.lon === 0) {
+        // 坐标全是 0：手机没记录真实位置（多半拍照时定位没开），不是泄露
+        g.zeroed = true;
+        addDetail(gpsDetails, 'GPS 定位', '坐标为 0，未记录真实位置');
+      } else if (g.lat != null) {
         addDetail(gpsDetails, 'GPS 纬度',
           formatCoord(g.lat) + '（' + formatDms(g.latDms, g.latRef) + '）');
       }
-      if (g.lon != null) {
+      if (!g.zeroed && g.lon != null) {
         addDetail(gpsDetails, 'GPS 经度',
           formatCoord(g.lon) + '（' + formatDms(g.lonDms, g.lonRef) + '）');
       }
       if (typeof g.alt === 'number') {
         var alt = g.altRef === 1 ? -g.alt : g.alt;
         g.alt = alt;
-        addDetail(gpsDetails, '海拔', fmtNum(alt, 1) + ' 米');
+        if (!g.zeroed || alt !== 0) addDetail(gpsDetails, '海拔', fmtNum(alt, 1) + ' 米');
       }
       if (g.datestamp) addDetail(gpsDetails, 'GPS 日期', g.datestamp);
-      if (g.timestamp) addDetail(gpsDetails, 'GPS 时间', g.timestamp);
+      if (g.timestamp && !(g.zeroed && g.timestamp.indexOf('00:00:00') === 0)) {
+        addDetail(gpsDetails, 'GPS 时间', g.timestamp);
+      }
       if (typeof g.speed === 'number') {
         var unit = { K: 'km/h', M: 'mph', N: '节' }[g.speedRef] || 'km/h';
         addDetail(gpsDetails, '移动速度', fmtNum(g.speed, 1) + ' ' + unit);
@@ -666,7 +672,14 @@
     var lonStr = xmpFirst(text, ['exif:GPSLongitude']);
     var lat = parseXmpCoord(latStr);
     var lon = parseXmpCoord(lonStr);
-    if (lat != null && Math.abs(lat) <= 90 || lon != null && Math.abs(lon) <= 180) {
+    if (lat === 0 && lon === 0) {
+      report.hasGPS = true;
+      if (!report.gps) report.gps = {};
+      if (report.gps.lat == null) report.gps.lat = 0;
+      if (report.gps.lon == null) report.gps.lon = 0;
+      report.gps.zeroed = true;
+      addDetail(report.details, 'GPS 定位（XMP）', '坐标为 0，未记录真实位置');
+    } else if (lat != null && Math.abs(lat) <= 90 || lon != null && Math.abs(lon) <= 180) {
       report.hasGPS = true;
       if (!report.gps) report.gps = {};
       if (lat != null && Math.abs(lat) <= 90) {
@@ -1306,11 +1319,19 @@
       return items;
     }
     if (report.hasGPS) {
-      var coordText = (report.gps && report.gps.lat != null && report.gps.lon != null)
-        ? '纬度 ' + formatCoord(report.gps.lat) + '，经度 ' + formatCoord(report.gps.lon) +
-          '，精确到可以反查拍摄地址，发原图前必须清掉'
-        : '文件里有定位信息，发原图前必须清掉';
-      items.push({ level: 'danger', label: '含 GPS 定位', detail: coordText });
+      var gps = report.gps;
+      var realCoord = gps && gps.lat != null && gps.lon != null &&
+        !(gps.lat === 0 && gps.lon === 0);
+      if (realCoord) {
+        items.push({ level: 'danger', label: '含 GPS 定位',
+          detail: '纬度 ' + formatCoord(gps.lat) + '，经度 ' + formatCoord(gps.lon) +
+            '，精确到可以反查拍摄地址，发原图前必须清掉' });
+      } else if (gps && gps.zeroed) {
+        items.push({ level: 'info', label: 'GPS 坐标为 0',
+          detail: '照片里有 GPS 字段，但坐标是 0，没有记录真实位置（多半是拍照时没开定位）；清理时一并去掉' });
+      } else {
+        items.push({ level: 'danger', label: '含 GPS 定位', detail: '文件里有定位信息，发原图前必须清掉' });
+      }
     }
     if (report.hasMotionPhoto) {
       items.push({ level: 'danger', label: '动态照片/附带视频', detail: '文件里还藏着一段视频或附带数据，清理时会一并去掉' });
