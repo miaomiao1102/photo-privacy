@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#ec749f" />
+  <meta name="description" content="发原图前先清理照片里隐藏的定位、拍摄时间和手机型号，全程在手机本地处理，照片不上传服务器" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="照片隐私清理" />
+  <title>照片隐私清理 · 发原图前先清定位</title>
+  <style>
+    :root {
+      --bg-page: #fff6f9;
+      --bg-mesh-1: #ffe8f0;
+      --bg-mesh-2: #fdf0ff;
+      --surface: #ffffff;
+      --surface-soft: #fff9fb;
+      --surface-pill: #fdebf2;
+      --pink-primary: #ec749f;
+      --pink-deep: #e05c8c;
+      --pink-soft: #f9d7e4;
+      --pink-mist: #fff0f5;
+      --lavender-soft: #f2ebff;
+      --lavender-text: #6d5ba8;
+      --mint-soft: #e7f8f0;
+      --mint-text: #207d57;
+      --amber-soft: #fff5e5;
+      --amber-text: #a86414;
+      --rose-err-bg: #fff0f2;
+      --rose-err-text: #c43b59;
+      --text-main: #3d2c35;
+      --text-sub: #7d6671;
+      --text-muted: #a9939e;
+      --shadow-card: 0 10px 30px rgba(173, 121, 145, 0.10), 0 2px 8px rgba(173, 121, 145, 0.05);
+      --shadow-soft: 0 6px 18px rgba(173, 121, 145, 0.08);
+      --shadow-btn: 0 8px 20px rgba(236, 116, 159, 0.28);
+      --radius-xl: 26px;
+      --radius-lg: 20px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+      --radius-pill: 999px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html { min-height: 100dvh; background-color: #ffe9f1; }
+
+    html, body {
+      margin: 0; padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", sans-serif;
+      color: var(--text-main);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      min-height: 100dvh;
+      background:
+        radial-gradient(circle at 12% 0%, var(--bg-mesh-1) 0%, transparent 45%),
+        radial-gradient(circle at 88% 0%, var(--bg-mesh-2) 0%, transparent 42%),
+        linear-gradient(180deg, #ffe9f1 0%, var(--bg-page) 240px),
+        var(--bg-page);
+      background-attachment: fixed;
+      background-repeat: no-repeat;
+      padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px calc(36px + env(safe-area-inset-bottom, 0px));
+    }
+
+    [hidden] { display: none !important; }
+    .app-shell { width: 100%; max-width: 520px; margin: 0 auto; }
+
+    .header { display: flex; align-items: center; gap: 12px; padding: 8px 4px 16px; }
+    .brand-icon {
+      width: 46px; height: 46px; border-radius: 16px; flex-shrink: 0; overflow: hidden;
+      box-shadow: var(--shadow-btn);
+    }
+    .brand-icon img { width: 100%; height: 100%; display: block; }
+    .brand-text h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: 0.2px; }
+    .brand-text p { margin: 2px 0 0; font-size: 12.5px; color: var(--text-sub); }
+
+    .card {
+      background: var(--surface); border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card); padding: 18px; margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+    .card h2 svg { flex-shrink: 0; }
+    .card p { margin: 0 0 8px; font-size: 13.5px; color: var(--text-sub); }
+    .card p:last-child { margin-bottom: 0; }
+    .card strong { color: var(--text-main); }
+
+    .privacy-badge {
+      display: flex; align-items: flex-start; gap: 9px;
+      background: var(--mint-soft); color: var(--mint-text);
+      border-radius: var(--radius-md); padding: 11px 13px;
+      font-size: 13px; font-weight: 600; margin-bottom: 14px;
+    }
+    .privacy-badge svg { flex-shrink: 0; margin-top: 1px; }
+
+    .drop-zone {
+      border: 2px dashed var(--pink-soft); border-radius: var(--radius-lg);
+      background: var(--surface-soft); padding: 26px 16px; text-align: center;
+      transition: border-color 0.15s, background 0.15s; cursor: pointer;
+    }
+    .drop-zone.drag-over { border-color: var(--pink-primary); background: var(--pink-mist); }
+    .drop-zone .dz-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+    .drop-zone .dz-sub { font-size: 12.5px; color: var(--text-sub); margin-bottom: 14px; }
+
+    .btn {
+      border: none; cursor: pointer; font-family: inherit;
+      border-radius: var(--radius-pill); font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: transform 0.1s, opacity 0.15s, background 0.15s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .btn-primary {
+      background: var(--pink-deep); color: #fff; font-size: 15px;
+      padding: 13px 26px; box-shadow: var(--shadow-btn); min-height: 48px;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--pink-primary); }
+    .btn-block { width: 100%; }
+    .btn-soft {
+      background: var(--surface-pill); color: var(--pink-deep);
+      font-size: 13.5px; padding: 10px 18px; min-height: 42px;
+    }
+    .btn-ghost {
+      background: transparent; color: var(--text-sub);
+      font-size: 13.5px; padding: 10px 14px; min-height: 42px;
+    }
+
+    .action-row {
+      display: flex; gap: 8px; margin-top: 14px;
+      position: sticky; top: calc(env(safe-area-inset-top, 0px) + 8px); z-index: 20;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      padding: 8px; border-radius: var(--radius-pill);
+      box-shadow: var(--shadow-soft);
+    }
+    .action-row .btn { white-space: nowrap; }
+    .action-row .btn-primary {
+      flex: 1.25; font-size: 14px; padding: 10px 12px; min-height: 42px;
+    }
+    .action-row .btn-soft {
+      flex: 1; font-size: 13px; padding: 10px 10px; min-height: 42px;
+    }
+    .action-row .btn-ghost {
+      flex: 0 0 auto; font-size: 13px; padding: 10px 8px; min-height: 42px;
+    }
+    .summary-line { font-size: 13px; color: var(--text-sub); margin-top: 12px; text-align: center; }
+    .summary-line strong { color: var(--rose-err-text); }
+
+    .photo-item {
+      display: flex; gap: 12px; padding: 14px 0;
+      border-top: 1px solid var(--pink-mist);
+    }
+    .photo-item:first-child { border-top: none; padding-top: 4px; }
+    .photo-thumb {
+      width: 72px; height: 72px; border-radius: var(--radius-md);
+      object-fit: cover; flex-shrink: 0; background: var(--pink-mist);
+    }
+    .photo-thumb-placeholder {
+      width: 72px; height: 72px; border-radius: var(--radius-md); flex-shrink: 0;
+      background: var(--pink-mist); color: var(--pink-primary);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .photo-main { flex: 1; min-width: 0; }
+    .photo-name {
+      font-size: 13.5px; font-weight: 700; word-break: break-all;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .photo-meta { font-size: 12px; color: var(--text-muted); margin: 2px 0 8px; }
+
+    .finding {
+      display: flex; gap: 7px; align-items: flex-start;
+      font-size: 12.5px; border-radius: var(--radius-sm);
+      padding: 7px 10px; margin-bottom: 6px; line-height: 1.45;
+    }
+    .finding .f-label { font-weight: 700; flex-shrink: 0; }
+    .finding.danger { background: var(--rose-err-bg); color: var(--rose-err-text); }
+    .finding.warn { background: var(--amber-soft); color: var(--amber-text); }
+    .finding.info { background: var(--lavender-soft); color: var(--lavender-text); }
+    .finding.ok { background: var(--mint-soft); color: var(--mint-text); }
+    .finding .f-detail { word-break: break-all; }
+
+    .verify-box {
+      background: var(--mint-soft); color: var(--mint-text);
+      border-radius: var(--radius-sm); padding: 9px 11px;
+      font-size: 12.5px; font-weight: 600; margin-bottom: 8px; line-height: 1.5;
+    }
+    .fail-box {
+      background: var(--rose-err-bg); color: var(--rose-err-text);
+      border-radius: var(--radius-sm); padding: 9px 11px;
+      font-size: 12.5px; font-weight: 600; margin-bottom: 8px; line-height: 1.5;
+    }
+    .photo-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+    .photo-actions .btn { font-size: 13px; padding: 9px 16px; min-height: 40px; }
+
+    .checklist { margin: 0; padding: 0; list-style: none; }
+    .checklist li {
+      display: flex; gap: 9px; align-items: flex-start;
+      font-size: 13.5px; color: var(--text-sub); padding: 5px 0;
+    }
+    .checklist li svg { flex-shrink: 0; margin-top: 3px; }
+    .checklist strong { color: var(--text-main); }
+
+    .steps { margin: 0; padding-left: 20px; font-size: 13.5px; color: var(--text-sub); }
+    .steps li { padding: 3px 0; }
+    .steps strong { color: var(--text-main); }
+
+    .footer-note { text-align: center; font-size: 12px; color: var(--text-muted); padding: 4px 12px 0; }
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="header">
+      <div class="brand-icon"><img src="icon.svg" alt="" /></div>
+      <div class="brand-text">
+        <h1>照片隐私清理</h1>
+        <p>发原图前，先把藏在照片里的定位清掉</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="privacy-badge">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.6 8-10V5l-8-3-8 3v7c0 6.4 8 10 8 10z"/><path d="m9 11.5 2 2 4-4.5"/></svg>
+        <span>照片不上传服务器：检查和清理全程在你的手机浏览器本地完成，关掉网络也能用。清理不重新压缩，画质和尺寸不变。</span>
+      </div>
+
+      <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="选择照片">
+        <div class="dz-title">点这里选择照片</div>
+        <div class="dz-sub">可以一次选多张 · 支持 JPG / PNG / WebP<br />电脑上也可以把照片拖进来，或直接粘贴</div>
+        <span class="btn btn-primary">选择照片</span>
+      </div>
+      <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp,.heic,.heif" multiple />
+
+      <div id="summaryLine" class="summary-line" hidden></div>
+
+      <div class="action-row" id="actionRow" hidden>
+        <button class="btn btn-primary" id="cleanAllBtn">一键清理全部</button>
+        <button class="btn btn-soft" id="downloadAllBtn" hidden>全部下载</button>
+        <button class="btn btn-ghost" id="clearBtn">清空</button>
+      </div>
+
+      <div id="photoList"></div>
+    </section>
+
+    <section class="card">
+      <h2>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#e05c8c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+        画面本身也要检查
+      </h2>
+      <p>这个工具只能清掉文件里藏着的信息，<strong>画面里能看见的东西清不掉</strong>。发之前自己再看一眼：</p>
+      <ul class="checklist">
+        <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec749f" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h16"/></svg><span><strong>门牌、路牌、小区名</strong>，还有快递单、外卖单上的地址和电话</span></li>
+        <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec749f" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h16"/></svg><span><strong>校徽、校服、工牌、车牌</strong></span></li>
+        <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec749f" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h16"/></svg><span><strong>屏幕内容和玻璃反光</strong>里的人和街道</span></li>
+        <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec749f" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h16"/></svg><span><strong>窗外地标</strong>、常去的店招牌这类能认出位置的景色</span></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#e05c8c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+        清理完怎么发微信
+      </h2>
+      <ol class="steps">
+        <li>在这里选照片，点<strong>「一键清理全部」</strong>，看到复查通过后下载。</li>
+        <li>下载好的照片文件名是 <strong>photo-clean-01</strong> 这样的，在相册/下载里找到它。</li>
+        <li>去微信选<strong>清理后的这张</strong>，再勾「原图」发送。</li>
+        <li>注意：<strong>原照片还在相册里，别选错</strong>。认准 photo-clean 开头的文件名。</li>
+      </ol>
+      <p style="margin-top:10px;">微信普通发送（不勾原图）和朋友圈通常会自动压缩并清掉定位；危险的是勾「原图」或按文件发送，隐藏信息会原样发过去。</p>
+      <p>苹果手机下载时如果打开的是预览图，长按图片选「存储到照片」即可。</p>
+    </section>
+
+    <section class="card">
+      <h2>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#e05c8c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        照片里除了地址，还藏着什么
+      </h2>
+      <ul class="checklist">
+        <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec749f" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h16"/></svg><span><strong>GPS 定位</strong>：精确到可以反查拍摄地址</span></li>
+        <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec749f" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h16"/></svg><span><strong>拍摄时间</strong>：精确到秒，能看出你的作息和行程</span></li>
+        <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec749f" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h16"/></svg><span><strong>手机/相机品牌型号、镜头</strong>，有的还有<strong>机身序列号</strong></span></li>
+        <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec749f" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h16"/></svg><span><strong>修图软件痕迹</strong>、作者/备注等标识</span></li>
+        <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec749f" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h16"/></svg><span><strong>文件名里的日期时间</strong>（清理后会改名）</span></li>
+        <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ec749f" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h16"/></svg><span><strong>动态照片附带的视频</strong>和内嵌缩略图（可能还是修图前的样子）</span></li>
+      </ul>
+      <p style="margin-top:10px;">HEIC 照片暂时处理不了：先在相册里转成 JPG（或截图保存），再选进来。</p>
+    </section>
+
+    <p class="footer-note">本地处理 · 不上传 · 不压缩画质 · 清理后自动复查</p>
+  </div>
+
+  <script src="clean.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var dropZone = document.getElementById('dropZone');
+      var fileInput = document.getElementById('fileInput');
+      var photoList = document.getElementById('photoList');
+      var actionRow = document.getElementById('actionRow');
+      var cleanAllBtn = document.getElementById('cleanAllBtn');
+      var downloadAllBtn = document.getElementById('downloadAllBtn');
+      var clearBtn = document.getElementById('clearBtn');
+      var summaryLine = document.getElementById('summaryLine');
+
+      var items = [];
+      var nextId = 1;
+
+      function formatBytes(n) {
+        if (n < 1024) return n + ' B';
+        if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+        return (n / 1024 / 1024).toFixed(2) + ' MB';
+      }
+
+      function el(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text != null) node.textContent = text;
+        return node;
+      }
+
+      function addFiles(fileList) {
+        var files = Array.prototype.slice.call(fileList || []);
+        files.forEach(function (file) { addFile(file); });
+      }
+
+      function addFile(file) {
+        var item = {
+          id: nextId++, file: file, bytes: null, report: null,
+          error: null, thumbUrl: null, cleaned: null, cleanedName: null,
+          blobUrl: null, width: null, height: null
+        };
+        items.push(item);
+        render();
+        file.arrayBuffer().then(function (buf) {
+          item.bytes = new Uint8Array(buf);
+          try {
+            item.report = PhotoPrivacy.parseImage(item.bytes, file.name);
+          } catch (e) {
+            item.error = e.message || '这张照片读不出来，可能已损坏。';
+          }
+          if (item.report && item.report.format !== 'unsupported') {
+            item.thumbUrl = URL.createObjectURL(file);
+            item.width = item.report.width;
+            item.height = item.report.height;
+            if (!item.width) decodeDimensions(item);
+          }
+          render();
+        }).catch(function () {
+          item.error = '这张照片读不出来，请重新选一次。';
+          render();
+        });
+      }
+
+      function decodeDimensions(item) {
+        var img = new Image();
+        img.onload = function () {
+          item.width = img.naturalWidth;
+          item.height = img.naturalHeight;
+          render();
+        };
+        img.src = item.thumbUrl;
+      }
+
+      function cleanItem(item, index) {
+        var result = PhotoPrivacy.cleanImage(item.bytes, item.file.name);
+        item.cleaned = result;
+        item.cleanedName = 'photo-clean-' + String(index + 1).padStart(2, '0') + '.' + result.ext;
+        if (item.blobUrl) URL.revokeObjectURL(item.blobUrl);
+        item.blobUrl = URL.createObjectURL(new Blob([result.bytes], { type: result.mime }));
+        return result;
+      }
+
+      function downloadItem(item) {
+        if (!item.cleaned || !item.cleaned.verified || !item.blobUrl) return;
+        var a = document.createElement('a');
+        a.href = item.blobUrl;
+        a.download = item.cleanedName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      function cleanAll() {
+        items.forEach(function (item, index) {
+          if (!item.bytes || item.error) return;
+          if (item.report && item.report.format === 'unsupported') return;
+          try { cleanItem(item, index); }
+          catch (e) { item.error = e.message || '清理失败。'; }
+        });
+        render();
+      }
+
+      function downloadAll() {
+        var ready = items.filter(function (i) { return i.cleaned && i.cleaned.verified; });
+        ready.forEach(function (item, i) {
+          setTimeout(function () { downloadItem(item); }, i * 400);
+        });
+      }
+
+      function clearAll() {
+        items.forEach(function (item) {
+          if (item.thumbUrl) URL.revokeObjectURL(item.thumbUrl);
+          if (item.blobUrl) URL.revokeObjectURL(item.blobUrl);
+        });
+        items = [];
+        fileInput.value = '';
+        render();
+      }
+
+      function renderSummary() {
+        if (!items.length) { summaryLine.hidden = true; return; }
+        var withGps = items.filter(function (i) { return i.report && i.report.hasGPS; }).length;
+        var cleanedOk = items.filter(function (i) { return i.cleaned && i.cleaned.verified; }).length;
+        summaryLine.hidden = false;
+        summaryLine.textContent = '';
+        summaryLine.appendChild(document.createTextNode('共 ' + items.length + ' 张'));
+        if (withGps) {
+          summaryLine.appendChild(document.createTextNode(' · '));
+          summaryLine.appendChild(el('strong', null, withGps + ' 张含定位'));
+        }
+        if (cleanedOk) {
+          summaryLine.appendChild(document.createTextNode(' · 已清理复查通过 ' + cleanedOk + ' 张'));
+        }
+      }
+
+      function render() {
+        renderSummary();
+        actionRow.hidden = items.length === 0;
+        var anyReady = items.some(function (i) {
+          return i.bytes && !i.error && i.report && i.report.format !== 'unsupported';
+        });
+        cleanAllBtn.disabled = !anyReady;
+        var anyCleaned = items.some(function (i) { return i.cleaned && i.cleaned.verified; });
+        downloadAllBtn.hidden = !anyCleaned;
+
+        photoList.textContent = '';
+        items.forEach(function (item, index) {
+          photoList.appendChild(renderItem(item, index));
+        });
+      }
+
+      function renderItem(item, index) {
+        var wrap = el('div', 'photo-item');
+
+        if (item.thumbUrl) {
+          var img = el('img', 'photo-thumb');
+          img.src = item.thumbUrl;
+          img.alt = '';
+          wrap.appendChild(img);
+        } else {
+          var ph = el('div', 'photo-thumb-placeholder');
+          ph.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
+          wrap.appendChild(ph);
+        }
+
+        var main = el('div', 'photo-main');
+        main.appendChild(el('div', 'photo-name', item.file.name));
+        var metaParts = [formatBytes(item.file.size)];
+        if (item.width && item.height) metaParts.push(item.width + ' × ' + item.height);
+        if (item.report && item.report.format !== 'unsupported') {
+          metaParts.push(item.report.format.toUpperCase());
+        }
+        main.appendChild(el('div', 'photo-meta', metaParts.join(' · ')));
+
+        if (item.error) {
+          main.appendChild(el('div', 'fail-box', item.error));
+        } else if (!item.report) {
+          main.appendChild(el('div', 'finding info', '正在检查…'));
+        } else {
+          PhotoPrivacy.summarizeReport(item.report).forEach(function (f) {
+            var row = el('div', 'finding ' + f.level);
+            row.appendChild(el('span', 'f-label', f.label));
+            if (f.detail) row.appendChild(el('span', 'f-detail', f.detail));
+            main.appendChild(row);
+          });
+        }
+
+        if (item.cleaned) {
+          var r = item.cleaned;
+          if (r.verified) {
+            var text = '复查结果：已无定位 / 拍摄时间 / 型号 · 清理后 ' +
+              formatBytes(r.cleanedSize);
+            if (r.savedBytes > 0) text += '（去掉 ' + formatBytes(r.savedBytes) + ' 元数据）';
+            text += ' · 下载文件名 ' + item.cleanedName;
+            main.appendChild(el('div', 'verify-box', text));
+          } else {
+            main.appendChild(el('div', 'fail-box',
+              '复查没通过：' + r.verificationIssues.join('、') + '。这张先不要发，换个方式处理。'));
+          }
+          (r.warnings || []).forEach(function (w) {
+            main.appendChild(el('div', 'finding warn', w));
+          });
+        }
+
+        var actions = el('div', 'photo-actions');
+        var canClean = item.bytes && !item.error && item.report && item.report.format !== 'unsupported';
+        if (canClean && !item.cleaned) {
+          var btn = el('button', 'btn btn-primary', '清理并下载');
+          btn.addEventListener('click', function () {
+            try {
+              var result = cleanItem(item, index);
+              render();
+              if (result.verified) downloadItem(item);
+            } catch (e) {
+              item.error = e.message || '清理失败。';
+              render();
+            }
+          });
+          actions.appendChild(btn);
+        }
+        if (item.cleaned && item.cleaned.verified) {
+          var dl = el('button', 'btn btn-primary', '下载这张');
+          dl.addEventListener('click', function () { downloadItem(item); });
+          actions.appendChild(dl);
+        }
+        var remove = el('button', 'btn btn-ghost', '移除');
+        remove.addEventListener('click', function () {
+          if (item.thumbUrl) URL.revokeObjectURL(item.thumbUrl);
+          if (item.blobUrl) URL.revokeObjectURL(item.blobUrl);
+          items = items.filter(function (i) { return i.id !== item.id; });
+          render();
+        });
+        actions.appendChild(remove);
+        main.appendChild(actions);
+
+        wrap.appendChild(main);
+        return wrap;
+      }
+
+      dropZone.addEventListener('click', function () { fileInput.click(); });
+      dropZone.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+      });
+      fileInput.addEventListener('change', function () {
+        addFiles(fileInput.files);
+        fileInput.value = '';
+      });
+
+      ['dragenter', 'dragover'].forEach(function (name) {
+        dropZone.addEventListener(name, function (e) {
+          e.preventDefault();
+          dropZone.classList.add('drag-over');
+        });
+      });
+      ['dragleave', 'drop'].forEach(function (name) {
+        dropZone.addEventListener(name, function (e) {
+          e.preventDefault();
+          dropZone.classList.remove('drag-over');
+        });
+      });
+      dropZone.addEventListener('drop', function (e) {
+        if (e.dataTransfer) addFiles(e.dataTransfer.files);
+      });
+      document.addEventListener('paste', function (e) {
+        if (e.clipboardData && e.clipboardData.files && e.clipboardData.files.length) {
+          addFiles(e.clipboardData.files);
+        }
+      });
+
+      cleanAllBtn.addEventListener('click', cleanAll);
+      downloadAllBtn.addEventListener('click', downloadAll);
+      clearBtn.addEventListener('click', clearAll);
+
+      render();
+
+      if ('serviceWorker' in navigator &&
+          (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        navigator.serviceWorker.register('sw.js').catch(function () { /* 离线缓存失败不影响使用 */ });
+      }
+    })();
+  </script>
+</body>
+</html>
